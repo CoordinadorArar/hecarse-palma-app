@@ -69,7 +69,7 @@ class TablerosModel extends InformesGerencialesModel
         return $this->db->query(
             "SELECT LTRIM(RTRIM(codigo)) AS codigo, LTRIM(RTRIM(ISNULL(finca, ''))) AS finca, LTRIM(RTRIM(ISNULL(seccion, ''))) AS seccion,
                     LTRIM(RTRIM(ISNULL(descripcion, ''))) AS nombre, ISNULL([añoSiembra], 0) AS siembra, ISNULL(hNetas, 0) AS hectareas,
-                    ISNULL(palmasProduccion, 0) AS palmas, CASE WHEN ISNULL(activo, 0) = 1 AND ISNULL(hNetas, 0) > 0.1
+                    ISNULL(palmasProduccion, 0) AS palmas, ISNULL(desarrollo, 0) AS desarrollo, CASE WHEN ISNULL(activo, 0) = 1 AND ISNULL(hNetas, 0) > 0.1
                     AND ISNULL(descripcion, '') NOT LIKE 'DISTRIBUIR%' AND ISNULL(descripcion, '') NOT LIKE 'VIVERO%' THEN 1 ELSE 0 END AS vigente
                FROM aLotes WHERE empresa = ? ORDER BY finca, numero, codigo",
             [$empresa]

@@ -5,6 +5,7 @@ namespace App\Controllers\gestionpalma;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
 
+use App\Models\ConceptosNominaModel;
 use App\Models\DominicalesModel;
 use App\Models\FuncionariosModel;
 use App\Models\PeriodosNominaModel;
@@ -42,6 +43,8 @@ class NominaController extends GestionPalmaController
 
     private $dominicalesModel;
 
+    private $conceptosModel;
+
     private const SIN_DOMINICALES = 'Falta ejecutar el script dominicales_automaticos.sql';
 
     /** Mapa empresa => [codigo => descripcion] del catálogo de tipos de nómina. */
@@ -55,6 +58,7 @@ class NominaController extends GestionPalmaController
         $this->funcionariosModel = new FuncionariosModel();
         $this->tercerosModel     = new TercerosModel();
         $this->dominicalesModel  = new DominicalesModel();
+        $this->conceptosModel    = new ConceptosNominaModel();
     }
 
     /**
@@ -153,6 +157,52 @@ class NominaController extends GestionPalmaController
         $data['puede_generar']          = $this->puedeGenerarDominicales();
 
         return view('gestionpalma/nomina_dominicales', $data);
+    }
+
+    public function conceptos($id_loseta): string|RedirectResponse
+    {
+        helper('ConstruirDataVista');
+
+        $data = construirVista($this->session->get('usu_id'), $id_loseta);
+
+        if ($data instanceof RedirectResponse) {
+            return $data;
+        }
+
+        $empresas   = $this->conceptosModel->getEmpresas();
+        $empresaSel = $this->empresaSeleccionada($empresas);
+
+        $filas = $empresaSel > 0 ? $this->conceptosModel->listar($empresaSel) : [];
+
+        $data['title']           = 'Gestión Palma · Conceptos de nómina';
+        $data['empresas']        = $empresas;
+        $data['empresa_sel']     = $empresaSel;
+        $data['tabla_conceptos'] = $this->renderizarFilasConceptos($filas);
+        $data['total_conceptos'] = count($filas);
+
+        return view('gestionpalma/conceptos_nomina', $data);
+    }
+
+    public function listarConceptos(): ResponseInterface
+    {
+        if ($sinSesion = $this->sesionRequerida()) {
+            return $sinSesion;
+        }
+
+        $empresa = $this->empresaValida();
+
+        if ($empresa === null) {
+            return $this->error('Debe seleccionar una empresa válida.');
+        }
+
+        $filas = $this->conceptosModel->listar($empresa, $this->campo('estado'));
+
+        return $this->response->setJSON([
+            'success' => true,
+            'message' => '',
+            'total'   => count($filas),
+            'tabla'   => $this->renderizarFilasConceptos($filas),
+        ]);
     }
 
     public function calcularDominicales(): ResponseInterface
@@ -1057,6 +1107,56 @@ class NominaController extends GestionPalmaController
                 . '<button type="button" class="btn btn-outline-danger" title="Eliminar" onclick="eliminarEmpleado(' . $claveJs . ',&#039;' . $descJs . '&#039;)"><i class="bi bi-trash"></i></button>'
                 . '</div>'
                 . '</td>'
+                . '</tr>';
+        }
+
+        return $html;
+    }
+
+    private function renderizarFilasConceptos(array $conceptos): string
+    {
+        $html = '';
+
+        foreach ($conceptos as $c) {
+            $empresa     = (int) $c['empresa'];
+            $codigo      = htmlspecialchars(trim((string) $c['codigo']), ENT_QUOTES);
+            $descripcion = trim((string) $c['descripcion']);
+            $abreviatura = trim((string) ($c['abreviatura'] ?? ''));
+            $signo       = (int) $c['signo'];
+            $activo      = (int) $c['activo'] === 1 ? 1 : 0;
+            $usos        = (int) ($c['usos'] ?? 0);
+            $usosFmt     = number_format($usos, 0, ',', '.');
+            $descEsc     = htmlspecialchars($descripcion, ENT_QUOTES);
+            $fechaOrden  = $this->formatearFecha($c['fechaRegistro'] ?? null, 'Y-m-d');
+
+            $celdaDesc = '<span class="gp-truncar-ancho" title="' . $descEsc . '">' . $descEsc . '</span>'
+                . ($abreviatura !== '' && $abreviatura !== $descripcion
+                    ? '<div class="gp-subtexto">' . htmlspecialchars($abreviatura, ENT_QUOTES) . '</div>'
+                    : '');
+
+            $naturaleza = $signo === 1
+                ? '<span class="badge gp-badge-abierto rounded-pill px-3 py-2"><i class="bi bi-plus-circle me-1" aria-hidden="true"></i>Devengo</span>'
+                : '<span class="badge gp-badge-cierre rounded-pill px-3 py-2"><i class="bi bi-dash-circle me-1" aria-hidden="true"></i>Deducción</span>';
+
+            $celdaUsos = $usos > 0
+                ? '<span class="badge gp-badge-doc rounded-pill px-2 py-1 font-monospace" title="' . $usosFmt . ($usos === 1 ? ' labor usa' : ' labores usan') . ' este concepto">' . $usosFmt . '</span>'
+                : '<span class="gp-chip-rol">0</span>';
+
+            $badge = $activo === 1
+                ? '<span class="badge gp-badge-abierto rounded-pill px-3 py-2"><i class="bi bi-check-circle-fill me-1" aria-hidden="true"></i>Activo</span>'
+                : '<span class="badge gp-badge-cerrado rounded-pill px-3 py-2"><i class="bi bi-slash-circle me-1" aria-hidden="true"></i>Inactivo</span>';
+
+            $fecha = $fechaOrden === null
+                ? '<span class="gp-chip-rol">&mdash;</span>'
+                : $this->formatearFecha($c['fechaRegistro'], 'd/m/Y');
+
+            $html .= '<tr data-empresa="' . $empresa . '" data-codigo="' . $codigo . '" data-activo="' . $activo . '">'
+                . '<td class="text-center" data-order="' . $codigo . '"><span class="badge gp-badge-doc rounded-pill px-2 py-1 font-monospace">' . $codigo . '</span></td>'
+                . '<td data-order="' . $descEsc . '">' . $celdaDesc . '</td>'
+                . '<td class="text-center" data-order="' . $signo . '">' . $naturaleza . '</td>'
+                . '<td class="text-center" data-order="' . $usos . '">' . $celdaUsos . '</td>'
+                . '<td class="text-center" data-order="' . $activo . '">' . $badge . '</td>'
+                . '<td class="text-center text-nowrap small text-muted" data-order="' . ($fechaOrden ?? '') . '">' . $fecha . '</td>'
                 . '</tr>';
         }
 

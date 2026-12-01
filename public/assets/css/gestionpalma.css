@@ -137,6 +137,25 @@ a.gp-card:hover h6 {
   text-align: center;
 }
 
+.gp-chip-rol.gp-chip-dia.remunerada {
+  border: 1px solid #c5dbf2;
+  color: #1f5f99;
+  background-color: #e8f1fb;
+}
+
+.gp-chip-rol.gp-chip-dia.faltante {
+  border: 1px solid #f5c6c6;
+  color: #a62c2c;
+  background-color: #fdecec;
+  text-decoration: line-through;
+}
+
+.gp-chip-rol.gp-chip-dia.festivo {
+  border: 1px dotted #c3ccd5;
+  color: #8795a4;
+  background-color: #f4f7fa;
+}
+
 .gp-expandir i {
   display: inline-block;
   transition: transform .15s;
