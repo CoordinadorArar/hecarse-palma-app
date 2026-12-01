@@ -249,8 +249,14 @@ class TablerosController extends BaseController
             return $this->error('El año de siembra no es válido.');
         }
 
+        $desarrollo = trim((string) $this->request->getPost('desarrollo'));
+
+        if (! in_array($desarrollo, ['', 'produccion', 'desarrollo'], true)) {
+            return $this->error('El filtro de palma en desarrollo no es válido.');
+        }
+
         try {
-            return $this->response->setJSON($this->produccionDatos($f, (int) $siembra));
+            return $this->response->setJSON($this->produccionDatos($f, (int) $siembra, $desarrollo));
         } catch (\Throwable $e) {
             log_message('error', 'Error consultando el tablero de producción: ' . $e->getMessage());
 
@@ -258,7 +264,7 @@ class TablerosController extends BaseController
         }
     }
 
-    private function produccionDatos(array $f, int $siembra): array
+    private function produccionDatos(array $f, int $siembra, string $desarrollo): array
     {
         $empresa   = $f['empresa'];
         $finca     = $f['finca'];
@@ -272,12 +278,14 @@ class TablerosController extends BaseController
         $excl      = false;
         $fincas    = [];
         $lotes     = [];
+        $deDes     = static fn (array $l) => $desarrollo === '' || ((int) $l['desarrollo'] === 1) === ($desarrollo === 'desarrollo');
+        $incluye   = static fn (array $l) => ($siembra === 0 || (int) $l['siembra'] === $siembra) && $deDes($l);
 
         for ($i = $aD * 12 + $mD - 1; $i <= $aH * 12 + $mH - 1; $i++) {
             $periodos[sprintf('%04d-%02d', intdiv($i, 12), $i % 12 + 1)] = [intdiv($i, 12), $i % 12 + 1];
         }
 
-        $agregar = function (array $r, string $serie, float $kilos, int $anio) use (&$fincas, &$lotes, &$excl, $lotesBd, $siembra, $finca, $periodos) {
+        $agregar = function (array $r, string $serie, float $kilos, int $anio) use (&$fincas, &$lotes, &$excl, $lotesBd, $siembra, $desarrollo, $incluye, $finca, $periodos) {
             $p = sprintf('%04d-%02d', $anio, (int) $r['mes']);
 
             if (! isset($periodos[$p])) {
@@ -291,7 +299,7 @@ class TablerosController extends BaseController
                 return;
             }
 
-            if ($siembra > 0 && ($lote === '' || (int) ($lotesBd[$lote]['siembra'] ?? 0) !== $siembra)) {
+            if (($siembra > 0 || $desarrollo !== '') && ($lote === '' || ! isset($lotesBd[$lote]) || ! $incluye($lotesBd[$lote]))) {
                 $excl = $excl || ($lote === '' && $kilos != 0);
 
                 return;
@@ -365,11 +373,11 @@ class TablerosController extends BaseController
                 continue;
             }
 
-            if ((int) $l['siembra'] > 0 && ((int) $l['vigente'] === 1 || isset($lotes[$codigo]))) {
+            if ((int) $l['siembra'] > 0 && $deDes($l) && ((int) $l['vigente'] === 1 || isset($lotes[$codigo]))) {
                 $siembras[(int) $l['siembra']] = true;
             }
 
-            if ((int) $l['vigente'] === 1 && ($siembra === 0 || (int) $l['siembra'] === $siembra)) {
+            if ((int) $l['vigente'] === 1 && $incluye($l)) {
                 $lotes[$codigo] ??= [];
                 $fincas[$l['finca']] ??= [];
             }
@@ -527,7 +535,7 @@ class TablerosController extends BaseController
         }
 
         if ($excl) {
-            $avisos[] = 'Con el filtro de año de siembra se excluyen la producción y el presupuesto registrados sin lote.';
+            $avisos[] = 'Con los filtros de año de siembra o palma en desarrollo se excluyen la producción y el presupuesto registrados sin lote.';
         }
 
         if ($tot['real'] > 0 && $tot['racimos'] <= 0 && $fuentes['real'] !== 'historico') {
@@ -539,7 +547,7 @@ class TablerosController extends BaseController
             'message'  => '',
             'avisos'   => $avisos,
             'unidad'   => 'ton',
-            'filtros'  => ['desde' => $f['desde'], 'hasta' => $f['hasta'], 'corte' => min($f['hasta'], $hoy), 'finca' => $finca, 'siembra' => $siembra ?: null, 'ultimoMes' => array_key_last(array_filter(array_column($meses, 'real', 'periodo'), static fn ($v) => $v > 0))],
+            'filtros'  => ['desde' => $f['desde'], 'hasta' => $f['hasta'], 'corte' => min($f['hasta'], $hoy), 'finca' => $finca, 'siembra' => $siembra ?: null, 'desarrollo' => $desarrollo ?: null, 'ultimoMes' => array_key_last(array_filter(array_column($meses, 'real', 'periodo'), static fn ($v) => $v > 0))],
             'opciones' => ['siembras' => array_keys($siembras)],
             'kpis'     => [
                 'real'           => $this->ton($tot['real']),
@@ -580,6 +588,12 @@ class TablerosController extends BaseController
             return $this->error('El año de siembra no es válido.');
         }
 
+        $desarrollo = trim((string) $this->request->getPost('desarrollo'));
+
+        if (! in_array($desarrollo, ['', 'produccion', 'desarrollo'], true)) {
+            return $this->error('El filtro de palma en desarrollo no es válido.');
+        }
+
         try {
             if ($empresa <= 0 || ! $this->model->empresaExiste($empresa)) {
                 return $this->error('Debe seleccionar una empresa válida.');
@@ -589,7 +603,7 @@ class TablerosController extends BaseController
                 return $this->error('La finca seleccionada no es válida.');
             }
 
-            return $this->response->setJSON($this->historicoDatos($empresa, $finca, (int) $siembra));
+            return $this->response->setJSON($this->historicoDatos($empresa, $finca, (int) $siembra, $desarrollo));
         } catch (\Throwable $e) {
             log_message('error', 'Error consultando el histórico de producción: ' . $e->getMessage());
 
@@ -597,7 +611,7 @@ class TablerosController extends BaseController
         }
     }
 
-    private function historicoDatos(int $empresa, string $finca, int $siembra): array
+    private function historicoDatos(int $empresa, string $finca, int $siembra, string $desarrollo): array
     {
         $avisos = $this->model->historicoExiste() ? [] : ['La tabla dbo.aProduccionHistorica no existe: ejecute Documentacion/BaseDeDatos/crear_produccion_historica.sql y luego cargar_produccion_historica.sql. Solo se muestra la producción de báscula.'];
         $bascula = $this->model->aniosBascula($empresa);
@@ -610,7 +624,7 @@ class TablerosController extends BaseController
         $desde   = min($lista);
         $hasta   = max($lista);
         $lotesBd = array_column($this->model->lotes($empresa), null, 'codigo');
-        $deSiem  = static fn (array $l) => $siembra === 0 || (int) $l['siembra'] === $siembra;
+        $deSiem  = static fn (array $l) => ($siembra === 0 || (int) $l['siembra'] === $siembra) && ($desarrollo === '' || ((int) $l['desarrollo'] === 1) === ($desarrollo === 'desarrollo'));
         $hist    = [];
         $anios   = [];
         $mixtos  = [];
@@ -630,7 +644,7 @@ class TablerosController extends BaseController
             foreach ($p['filas'] as $r) {
                 $lote = trim((string) ($r['lote'] ?? ''));
 
-                if ($siembra > 0 && ($lote === '' || ! isset($lotesBd[$lote]) || ! $deSiem($lotesBd[$lote]))) {
+                if (($siembra > 0 || $desarrollo !== '') && ($lote === '' || ! isset($lotesBd[$lote]) || ! $deSiem($lotesBd[$lote]))) {
                     $excl = $excl || ($lote === '' && $r['kilos'] != 0);
 
                     continue;
@@ -693,7 +707,7 @@ class TablerosController extends BaseController
         }
 
         if ($excl) {
-            $avisos[] = 'Con el filtro de año de siembra se excluye la producción registrada sin lote.';
+            $avisos[] = 'Con los filtros de año de siembra o palma en desarrollo se excluye la producción registrada sin lote.';
         }
 
         return ['success' => true, 'message' => '', 'anios' => $anios, 'desde' => $desde, 'hasta' => $hasta, 'avisos' => $avisos];

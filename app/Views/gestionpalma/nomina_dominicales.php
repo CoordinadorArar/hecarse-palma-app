@@ -108,6 +108,12 @@
             <div class="card">
                 <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
                     <span class="gp-contador" id="dom_contador" aria-live="polite"></span>
+                    <div class="gp-subtexto d-none d-md-flex flex-wrap align-items-center gap-2">
+                        <span class="d-inline-flex align-items-center gap-1"><span class="gp-chip-rol gp-chip-dia activo" aria-hidden="true">L</span>Con labor</span>
+                        <span class="d-inline-flex align-items-center gap-1"><span class="gp-chip-rol gp-chip-dia remunerada" aria-hidden="true">L</span>Ausencia remunerada</span>
+                        <span class="d-inline-flex align-items-center gap-1"><span class="gp-chip-rol gp-chip-dia faltante" aria-hidden="true">L</span>Sin cubrir</span>
+                        <span class="d-inline-flex align-items-center gap-1"><span class="gp-chip-rol gp-chip-dia festivo" aria-hidden="true">L</span>Festivo (no exigido)</span>
+                    </div>
                     <div class="input-group input-group-sm" style="max-width:280px">
                         <span class="input-group-text bg-light"><i class="bi bi-search" aria-hidden="true"></i></span>
                         <input type="search" class="form-control" id="dom_buscar" placeholder="Buscar por cédula o nombre" aria-label="Buscar por cédula o nombre" autocomplete="off">

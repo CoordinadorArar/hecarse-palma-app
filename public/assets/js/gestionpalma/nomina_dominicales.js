@@ -24,6 +24,7 @@ const sumarDias = (iso, dias) => {
     d.setDate(d.getDate() + dias);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
+const diaCorto = (iso) => `${['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][new Date(`${iso}T00:00:00`).getDay()]} ${fecha(iso, true)}`;
 const esDomingo = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) && new Date(`${iso}T00:00:00`).getDay() === 0;
 const filtros = () => ({ empresa: $('#filtro_empresa').val(), domingo: $('#filtro_domingo').val() });
 const claveActual = () => `${filtros().empresa}|${filtros().domingo}`;
@@ -73,9 +74,12 @@ const mostrarEstado = (html) => {
 const semanaTexto = () => {
     const { domingo } = filtros();
     const valido = esDomingo(domingo);
+    const s = DOM.datos && DOM.clave === claveActual() ? DOM.datos.semana : null;
+    const festivos = s?.festivos || [];
+    const extra = s && s.habiles != null ? ` · ${numero(s.habiles)} ${Number(s.habiles) === 1 ? 'día exigido' : 'días exigidos'}${festivos.length ? ` · ${festivos.length > 1 ? 'Festivos' : 'Festivo'}: ${festivos.map(diaCorto).join(', ')}` : ''}` : '';
 
     $('#filtro_domingo').toggleClass('is-invalid', !valido);
-    $('#semana_texto').html(valido ? `<i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Semana: lun ${fecha(sumarDias(domingo, -6))} – sáb ${fecha(sumarDias(domingo, -1))}`
+    $('#semana_texto').html(valido ? `<i class="bi bi-calendar-range me-1" aria-hidden="true"></i>Semana: lun ${fecha(sumarDias(domingo, -6))} – sáb ${fecha(sumarDias(domingo, -1))}${extra}`
         : '<span class="text-danger"><i class="bi bi-exclamation-circle me-1" aria-hidden="true"></i>Seleccione un domingo.</span>');
 
     return valido;
@@ -145,14 +149,25 @@ const pintarAviso = () => {
 };
 
 const chipsDias = (w) => {
-    const desde = DOM.datos.semana.desde;
+    const { desde, festivos = [] } = DOM.datos.semana;
     const dias = new Set(w.dias || []);
+    const faltantes = new Set(w.faltantes || []);
 
     return DOM_DIAS.map(([letra, nombre], i) => {
         const dia = sumarDias(desde, i);
         const activo = dias.has(dia);
+        const ausencias = (w.ausencias || []).filter((a) => String(a.fecha ?? '').slice(0, 10) === dia);
+        const rem = ausencias.find((a) => Number(a.remunerado) === 1);
+        const noRem = ausencias.find((a) => Number(a.remunerado) !== 1);
+        const [clase, estado] = festivos.includes(dia) ? (activo ? [' activo', 'festivo, con labor'] : [' festivo', 'festivo, no exigido'])
+            : activo ? [' activo', 'con labor']
+            : rem ? [' remunerada', `ausencia remunerada (${rem.codigo || '—'})`]
+            : noRem ? [' faltante', `ausencia no remunerada (${noRem.codigo || '—'})`]
+            : faltantes.has(dia) ? [' faltante', 'sin labor ni ausencia remunerada']
+            : ['', 'sin labor'];
+        const texto = esc(`${nombre} ${fecha(dia, true)}: ${estado}`);
 
-        return `<span class="gp-chip-rol gp-chip-dia${activo ? ' activo' : ''}" title="${nombre} ${fecha(dia, true)}: ${activo ? 'con labor' : 'sin labor'}">${letra}</span>`;
+        return `<span class="gp-chip-rol gp-chip-dia${clase}" title="${texto}"><span aria-hidden="true">${letra}</span><span class="visually-hidden">${texto}</span></span>`;
     }).join('');
 };
 
@@ -169,8 +184,16 @@ const chipsAusencias = (w) => {
 const detalleEstado = (w) => {
     if (w.estado === 'sin_derecho') {
         const no = (w.ausencias || []).filter((a) => Number(a.remunerado) !== 1);
+        const vistas = new Set(no.map((a) => String(a.fecha ?? '').slice(0, 10)));
+        const faltan = [...(w.faltantes || [])].sort().filter((f) => !vistas.has(f));
+        const lista = faltan.map(diaCorto).join(', ');
+        const partes = [
+            no.length ? `<span class="d-block">No remunerada: ${no.map((a) => `${esc(a.codigo || '—')} ${fecha(a.fecha, true)}`).join(', ')}</span>` : '',
+            faltan.length > 3 ? `<span class="d-block" title="${esc(lista)}">No laboró ${numero(faltan.length)} de ${numero(DOM.datos.semana.habiles)} días exigidos</span>`
+                : faltan.length ? `<span class="d-block">No laboró: ${lista}</span>` : ''
+        ].join('');
 
-        return no.length ? `${no.map((a) => `${esc(a.codigo || '—')} ${fecha(a.fecha, true)}`).join(', ')} · no remunerada` : esc(String(w.estadoTexto || '').replace(/^Sin derecho:\s*/i, ''));
+        return partes || esc(String(w.estadoTexto || '').replace(/^Sin derecho:\s*/i, ''));
     }
 
     if (w.estado === 'manual') return esc((w.manuales || []).join(', '));
@@ -278,7 +301,7 @@ const pintar = () => {
 
     $('#dom_kpis').html([
         kpi('bi-person-check', 'Con derecho', numero(r.conDerecho), 'Se les genera dominical'),
-        kpi('bi-person-x', 'Sin derecho', numero((Number(r.sinDerecho) || 0) + sinConf), sinConf ? `No remunerada · ${numero(sinConf)} sin configurar` : 'Ausencia no remunerada'),
+        kpi('bi-person-x', 'Sin derecho', numero((Number(r.sinDerecho) || 0) + sinConf), `Semana incompleta o no remunerada${sinConf ? ` · ${numero(sinConf)} sin configurar` : ''}`),
         kpi('bi-pencil-square', 'Registrados manualmente', numero(r.manuales), 'Excluidos del cálculo'),
         kpi('bi-cash-coin', 'Valor total', moneda(r.valorTotal), '1 jornal por trabajador')
     ].join(''));

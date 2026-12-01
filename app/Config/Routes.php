@@ -218,6 +218,8 @@ $routes->post('gestion-palma/nomina/empleados/buscar-tercero', 'gestionpalma\Nom
 $routes->get('gestion-palma/nomina/dominicales/(:num)', 'gestionpalma\NominaController::dominicales/$1');
 $routes->post('gestion-palma/nomina/dominicales/calcular', 'gestionpalma\NominaController::calcularDominicales');
 $routes->post('gestion-palma/nomina/dominicales/generar', 'gestionpalma\NominaController::generarDominicales');
+$routes->get('gestion-palma/nomina/conceptos/(:num)', 'gestionpalma\NominaController::conceptos/$1');
+$routes->post('gestion-palma/nomina/conceptos/listar', 'gestionpalma\NominaController::listarConceptos');
 $routes->get('gestion-palma/parametros/variedad/(:num)', 'gestionpalma\ParametrosAgronomicosController::variedad/$1');
 $routes->post('gestion-palma/parametros/variedad/listar', 'gestionpalma\ParametrosAgronomicosController::listarVariedades');
 $routes->post('gestion-palma/parametros/variedad/obtener', 'gestionpalma\ParametrosAgronomicosController::obtenerVariedad');

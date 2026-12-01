@@ -57,7 +57,8 @@
                         </div>
                     </div>
                 <?php endforeach; ?>
-                <div class="col-12 col-md-6 col-lg-3">
+                <div class="w-100 d-none d-lg-block"></div>
+                <div class="col-12 col-md-6 col-lg-4">
                     <label class="form-label mb-1 small fw-semibold text-muted" for="filtro_finca">Finca</label>
                     <div class="input-group flex-nowrap inf-select2">
                         <span class="input-group-text"><i class="bi bi-geo-alt" aria-hidden="true"></i></span>
@@ -80,6 +81,17 @@
                                 <option value="">Todos</option>
                             </select>
                         </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-6 col-lg-3">
+                    <label class="form-label mb-1 small fw-semibold text-muted" for="filtro_desarrollo">Palma en desarrollo</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="bi bi-flower2" aria-hidden="true"></i></span>
+                        <select class="form-select" id="filtro_desarrollo">
+                            <option value="" selected>Incluir</option>
+                            <option value="produccion">Excluir</option>
+                            <option value="desarrollo">Solo en desarrollo</option>
+                        </select>
                     </div>
                 </div>
                 <div class="col-12 col-lg text-lg-end">

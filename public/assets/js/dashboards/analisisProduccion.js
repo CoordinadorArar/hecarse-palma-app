@@ -101,6 +101,7 @@ const valores = () => ({
     hasta: $id('filtro_hasta').value,
     finca: $id('filtro_finca').value,
     siembra: $id('filtro_siembra').value,
+    desarrollo: $id('filtro_desarrollo').value,
     vista: document.querySelector('input[name="vista"]:checked').value
 });
 
@@ -394,6 +395,7 @@ const pintarContexto = () => {
         : '<span class="gp-chip-fila inf-chip-filtro">Finca: Todas las fincas</span>');
 
     if (estado.filtros.siembra) html.push(`<span class="gp-chip-fila inf-chip-filtro">Siembra: ${escaparHtml(estado.filtros.siembra)}</span>`);
+    if (estado.filtros.desarrollo) html.push(`<span class="gp-chip-fila inf-chip-filtro">${escaparHtml(estado.filtros.desarrollo === 'produccion' ? 'Palma en desarrollo: Excluida' : 'Solo palma en desarrollo')}</span>`);
     if (etiquetaMes(ultimo)) html.push(`<span class="gp-chip-fila ${indiceMes(periodo.hasta) > indiceMes(ultimo) ? 'ambar' : 'inf-chip-filtro'}">Último mes facturado: ${escaparHtml(etiquetaMes(ultimo))}</span>`);
     if (mixto || fuentes.includes('historico')) html.push(`<span class="gp-chip-fila ${mixto ? 'ambar' : 'gris'}" title="Parte de los datos proviene del histórico cargado desde Excel"><i class="bi bi-database me-1" aria-hidden="true"></i>Datos: ${mixto ? 'Mixto' : 'Histórico Excel'}</span>`);
 
@@ -468,7 +470,7 @@ const pintar = () => {
     pintarSiembras(r.opciones?.siembras);
 
     if (!hay) {
-        $id('resultado_cuerpo').innerHTML = avisosHtml(avisos) + `<div class="card mb-3">${estadoVacio('bi-bar-chart', 'Sin datos para los filtros seleccionados', '<p class="text-muted mb-0">Ajuste el periodo, la finca o el año de siembra.</p>')}</div>`;
+        $id('resultado_cuerpo').innerHTML = avisosHtml(avisos) + `<div class="card mb-3">${estadoVacio('bi-bar-chart', 'Sin datos para los filtros seleccionados', '<p class="text-muted mb-0">Ajuste el periodo, la finca, el año de siembra o el filtro de palma en desarrollo.</p>')}</div>`;
         return;
     }
 
@@ -589,7 +591,7 @@ const pintarHistorico = () => {
     if (!conLineas.length) {
         $id('resultado_cuerpo').innerHTML = sinTabla
             ? avisosHtml(avisos.filter((aviso) => !texto(aviso).includes(SCRIPT_HISTORICO))) + `<div class="card mb-3">${estadoVacio('bi-database-exclamation', 'Histórico no disponible', `<p class="text-muted mb-0">La tabla de producción histórica aún no está creada. Solicite al administrador ejecutar <code>Documentacion/BaseDeDatos/${SCRIPT_HISTORICO}</code> y <code>Documentacion/BaseDeDatos/cargar_produccion_historica.sql</code>.</p>`)}</div>`
-            : avisosHtml(avisos) + `<div class="card mb-3">${estadoVacio('bi-bar-chart', 'Sin histórico para los filtros seleccionados', '<p class="text-muted mb-0">Ajuste la finca o el año de siembra.</p>')}</div>`;
+            : avisosHtml(avisos) + `<div class="card mb-3">${estadoVacio('bi-bar-chart', 'Sin histórico para los filtros seleccionados', '<p class="text-muted mb-0">Ajuste la finca, el año de siembra o el filtro de palma en desarrollo.</p>')}</div>`;
         return;
     }
 
@@ -615,7 +617,7 @@ const pintarHistorico = () => {
     if (conTonHa) crear('tonHaAnual', 'grafica_tonha_anual', opcionesTonHaAnual(asc, meta, parcial));
 };
 
-const claveMeta = (filtros) => [filtros.empresa, filtros.finca, filtros.siembra].join('|');
+const claveMeta = (filtros) => [filtros.empresa, filtros.finca, filtros.siembra, filtros.desarrollo].join('|');
 
 const guardarMeta = (r, filtros) => (estado.meta = { clave: claveMeta(filtros), valor: r?.kpis?.metaTonHa });
 
@@ -642,7 +644,7 @@ const consultar = async () => {
 
     try {
         if (filtros.vista === 'historico') {
-            [respuesta, meta] = await Promise.all([pedir('produccion/historico', { empresa: filtros.empresa, finca: filtros.finca, siembra: filtros.siembra }), metaHistorico(filtros)]);
+            [respuesta, meta] = await Promise.all([pedir('produccion/historico', { empresa: filtros.empresa, finca: filtros.finca, siembra: filtros.siembra, desarrollo: filtros.desarrollo }), metaHistorico(filtros)]);
         } else {
             respuesta = await pedir('produccion/datos', filtros);
         }
@@ -722,7 +724,7 @@ $('#filtro_finca, #filtro_siembra').select2({
     language: { noResults: () => 'No se encontraron resultados' }
 }).on('change', revisarVigencia);
 
-['filtro_desde', 'filtro_hasta'].forEach((id) => $id(id).addEventListener('change', revisarVigencia));
+['filtro_desde', 'filtro_hasta', 'filtro_desarrollo'].forEach((id) => $id(id).addEventListener('change', revisarVigencia));
 $id('filtro_empresa').addEventListener('change', cargarEmpresa);
 
 document.querySelectorAll('input[name="vista"]').forEach((radio) => radio.addEventListener('change', () => {

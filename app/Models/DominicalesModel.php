@@ -32,6 +32,8 @@ class DominicalesModel extends LaboresTransaccionModel
         $dominicales  = $this->dominicales($empresa);
         $nombres      = array_column($dominicales, 'descripcion', 'codigo');
         $transaccion  = $this->automatica($empresa, $domingo);
+        $festivos     = $this->festivos($empresa, $lunes, $sabado);
+        $exigidos     = array_values(array_diff(array_map(static fn ($i) => date('Y-m-d', strtotime($lunes . ' +' . $i . ' days')), range(0, 5)), $festivos));
         $trabajadores = [];
         $nuevo        = static fn () => ['labores' => [], 'dias' => [], 'ausencias' => [], 'manuales' => []];
 
@@ -64,6 +66,8 @@ class DominicalesModel extends LaboresTransaccionModel
         foreach ($trabajadores as $tercero => $datos) {
             $tercero      = (string) $tercero;
             $noRemunerada = array_values(array_filter($datos['ausencias'], static fn ($a) => $a['remunerado'] === 0));
+            $cubiertos    = array_merge(array_keys($datos['dias']), array_column(array_filter($datos['ausencias'], static fn ($a) => $a['remunerado'] === 1), 'fecha'));
+            $faltantes    = [];
             $estado       = 'con_derecho';
             $texto        = 'Con derecho';
             $precio       = 0.0;
@@ -77,6 +81,9 @@ class DominicalesModel extends LaboresTransaccionModel
                 $resumen['sinDerecho']++;
             } elseif ($noRemunerada !== []) {
                 [$estado, $texto] = ['sin_derecho', 'Sin derecho: ' . ($noRemunerada[0]['motivo'] !== '' ? $noRemunerada[0]['motivo'] : 'ausencia sin motivo') . ' (' . $noRemunerada[0]['fecha'] . ')'];
+                $resumen['sinDerecho']++;
+            } elseif (($faltantes = array_values(array_diff($exigidos, $cubiertos))) !== []) {
+                [$estado, $texto] = ['sin_derecho', 'Sin derecho: no laboró ' . implode(', ', array_map(static fn ($f) => date('d/m', strtotime($f)), $faltantes))];
                 $resumen['sinDerecho']++;
             } else {
                 $validas = array_values(array_filter($datos['labores'], static fn ($l) => (int) $l['loteValido'] === 1));
@@ -112,6 +119,7 @@ class DominicalesModel extends LaboresTransaccionModel
                 'dias'         => $dias,
                 'diasConLabor' => count($dias),
                 'ausencias'    => $datos['ausencias'],
+                'faltantes'    => $faltantes,
                 'manuales'     => array_values($datos['manuales']),
                 'estado'       => $estado,
                 'estadoTexto'  => $texto,
@@ -125,7 +133,7 @@ class DominicalesModel extends LaboresTransaccionModel
 
         return [
             'domingo'      => $domingo,
-            'semana'       => ['desde' => $lunes, 'hasta' => $sabado],
+            'semana'       => ['desde' => $lunes, 'hasta' => $sabado, 'festivos' => $festivos, 'habiles' => count($exigidos)],
             'resumen'      => $resumen,
             'transaccion'  => $transaccion,
             'bloqueo'      => $this->bloqueo($empresa, $domingo, $transaccion),
@@ -454,6 +462,14 @@ class DominicalesModel extends LaboresTransaccionModel
               GROUP BY b.tercero, b.novedad, b.grupo, b.finca, b.seccion, b.lote, b.fecha, b.loteValido",
             [$empresa, str_replace('-', '', $lunes), str_replace('-', '', $sabado)]
         )->getResultArray();
+    }
+
+    private function festivos(int $empresa, string $lunes, string $sabado): array
+    {
+        return array_column($this->db->query(
+            'SELECT CONVERT(varchar(10), fecha, 23) AS fecha FROM nFestivo WHERE empresa = ? AND fecha BETWEEN ? AND ? ORDER BY fecha',
+            [$empresa, str_replace('-', '', $lunes), str_replace('-', '', $sabado)]
+        )->getResultArray(), 'fecha');
     }
 
     private function ausencias(int $empresa, string $lunes, string $sabado): array
