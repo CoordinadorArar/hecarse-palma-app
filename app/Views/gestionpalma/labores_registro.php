@@ -201,11 +201,12 @@
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
+                                <div class="gp-nota-alerta gp-revelar mt-2 d-none" id="labor_concepto_aviso"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>El nuevo concepto aplica solo a las transacciones que se registren de ahora en adelante; las ya registradas conservan su concepto.</div>
                             </div>
 
                             <div class="col-12 d-none" id="labor_aviso_llave">
                                 <div class="gp-nota">
-                                    <i class="bi bi-info-circle me-1"></i>La empresa, el código y el concepto no se pueden modificar. Para otro concepto, cree una labor nueva.
+                                    <i class="bi bi-info-circle me-1"></i>La empresa y el código no se pueden modificar.
                                 </div>
                             </div>
 

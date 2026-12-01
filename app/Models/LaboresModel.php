@@ -8,7 +8,8 @@ use CodeIgniter\Model;
  * Modelo para la administración de las labores de campo (tabla aNovedad).
  *
  * La llave primaria es compuesta (empresa, codigo, concepto): el concepto de nómina forma parte
- * de la llave, así que codigo y concepto nunca se modifican en el UPDATE. Las columnas "añoDesde"
+ * de la llave. El codigo nunca se modifica en el UPDATE; el concepto sí puede cambiarse (el WHERE
+ * usa el concepto original). Las columnas "añoDesde"
  * y "añoHasta" llevan eñe y se escriben siempre entre corchetes, igual que "[añoSiembra]" en Lotes.
  * "muestraInforme" y "muestraInformeContratista" son nullables y no se administran: se leen como 0
  * pero no se tocan al escribir. "calculaJornal" también es nullable pero sí está en el formulario.
@@ -301,16 +302,17 @@ class LaboresModel extends Model
     }
 
     /**
-     * No toca codigo, concepto (llave), fechaRegistro, usuario, muestraInforme ni
+     * No toca codigo (llave), fechaRegistro, usuario, muestraInforme ni
      * muestraInformeContratista: fuera de alcance, así conservan su valor sin necesidad de leerlo antes.
      */
-    public function actualizar(int $empresa, string $codigo, string $concepto, array $data, ?int $usu_id): void
+    public function actualizar(int $empresa, string $codigo, string $concepto, string $conceptoNuevo, array $data, ?int $usu_id): void
     {
-        $codigo   = trim($codigo);
-        $concepto = trim($concepto);
+        $codigo        = trim($codigo);
+        $concepto      = trim($concepto);
+        $conceptoNuevo = trim($conceptoNuevo);
 
         $this->db->query(
-            'UPDATE aNovedad SET descripcion = ?, desCorta = ?, grupo = ?, uMedida = ?, equivalencia = ?,
+            'UPDATE aNovedad SET concepto = ?, descripcion = ?, desCorta = ?, grupo = ?, uMedida = ?, equivalencia = ?,
                 ciclos = ?, tarea = ?, naturaleza = ?, claseLabor = ?, porHaNeta = ?, porHaBruta = ?, porHaProduccion = ?,
                 manejaRango = ?, [añoDesde] = ?, [añoHasta] = ?, impuesto = ?, grupoIR = ?, manejaCanal = ?, tipoCanal = ?,
                 manejaLote = ?, manejaSaldo = ?, manejaLinea = ?, manejaPalma = ?, manejaRacimo = ?, manejaJornal = ?,
@@ -318,7 +320,7 @@ class LaboresModel extends Model
                 activo = ?, calculaJornal = ?
              WHERE empresa = ? AND codigo = ? AND concepto = ?',
             [
-                $data['descripcion'], $data['desCorta'], $data['grupo'], $data['uMedida'], $data['equivalencia'],
+                $conceptoNuevo, $data['descripcion'], $data['desCorta'], $data['grupo'], $data['uMedida'], $data['equivalencia'],
                 $data['ciclos'], $data['tarea'], $data['naturaleza'], $data['claseLabor'],
                 $data['porHaNeta'], $data['porHaBruta'], $data['porHaProduccion'],
                 $data['manejaRango'], $data['anioDesde'], $data['anioHasta'], $data['impuesto'], $data['grupoIR'],
@@ -331,7 +333,7 @@ class LaboresModel extends Model
             ]
         );
 
-        $this->insertarAuditoria('UPDATE', array_merge(['empresa' => $empresa, 'codigo' => $codigo, 'concepto' => $concepto], $data), $usu_id);
+        $this->insertarAuditoria('UPDATE', array_merge(['empresa' => $empresa, 'codigo' => $codigo, 'concepto' => $conceptoNuevo, 'conceptoAnterior' => $concepto], $data), $usu_id);
     }
 
     public function eliminar(int $empresa, string $codigo, string $concepto, ?int $usu_id): void

@@ -510,17 +510,28 @@
                 body: formData
             });
 
-            const result = await response.json();
+            const text = await response.text();
 
-            if (result.success === false) {
+            let result = null;
+            try {
+                result = JSON.parse(text);
+            } catch (e) {}
+
+            if (result && result.success === false) {
                 Toast.fire({
                     icon: 'warning',
                     title: result.message
                 });
-                $('#btn_crear_usuario').prop('disabled', false);
+                return;
             }
 
-            const text = await response.text();
+            if (!response.ok) {
+                Toast.fire({
+                    icon: 'error',
+                    title: 'No se pudo crear el usuario.'
+                });
+                return;
+            }
 
             Toast.fire({
                 icon: 'success',
@@ -529,11 +540,16 @@
 
             $('#formulario_creacion').trigger('reset');
             $('#contenedor_table').html(text);
-            $('#btn_crear_usuario').prop('disabled', false);
             renderizarTabla();
 
         } catch (error) {
             console.log('Se ha producido un error: ', error);
+            Toast.fire({
+                icon: 'error',
+                title: 'No se pudo crear el usuario.'
+            });
+        } finally {
+            $('#btn_crear_usuario').prop('disabled', false);
         }
 
     }

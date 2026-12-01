@@ -484,13 +484,26 @@ class LaboresController extends GestionPalmaController
             return $this->error('La labor no existe.');
         }
 
+        $conceptoNuevo = $this->campo('concepto_nuevo');
+        $conceptoNuevo = $conceptoNuevo === '' ? $concepto : $conceptoNuevo;
+
+        if ($conceptoNuevo !== $concepto) {
+            if (! $this->laboresModel->conceptoValido($empresa, $conceptoNuevo)) {
+                return $this->error('El concepto seleccionado no existe.', 'concepto');
+            }
+
+            if ($this->laboresModel->existe($empresa, $codigo, $conceptoNuevo)) {
+                return $this->error("Ya existe una labor con el código {$codigo} y el concepto {$conceptoNuevo}.", 'concepto');
+            }
+        }
+
         $datos = $this->datosLabor($empresa, false);
 
         if (is_string($datos)) {
             return $this->error($datos);
         }
 
-        $this->laboresModel->actualizar($empresa, $codigo, $concepto, $datos, $this->session->get('usu_id'));
+        $this->laboresModel->actualizar($empresa, $codigo, $concepto, $conceptoNuevo, $datos, $this->session->get('usu_id'));
 
         return $this->respuestaTablaLabores($empresa, 'Labor actualizada correctamente.');
     }

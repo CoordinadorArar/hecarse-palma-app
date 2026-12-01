@@ -272,9 +272,14 @@ $id('labor_codigo_ayuda').addEventListener('click', (e) => {
 const bloquearLlave = (bloquear) => {
     $id('labor_empresa').disabled = true;
     $id('labor_codigo').disabled = bloquear;
-    $id('labor_concepto').disabled = bloquear;
     $id('labor_aviso_llave').classList.toggle('d-none', !bloquear);
+    $id('labor_concepto_aviso').classList.add('d-none');
 };
+
+$id('labor_concepto').addEventListener('change', () => {
+    const cambiado = $id('labor_modo').value === 'editar' && $id('labor_concepto').value !== $id('labor_concepto_pk').value;
+    $id('labor_concepto_aviso').classList.toggle('d-none', !cambiado);
+});
 
 const prepararFormulario = () => {
     $id('formulario_labor').reset();
@@ -408,6 +413,7 @@ $id('formulario_labor').addEventListener('submit', async (e) => {
         empresa: edicion ? $id('labor_empresa_pk').value : $id('labor_empresa').value,
         codigo: edicion ? $id('labor_codigo_pk').value : $id('labor_codigo').value,
         concepto: edicion ? $id('labor_concepto_pk').value : $id('labor_concepto').value,
+        ...(edicion ? { concepto_nuevo: $id('labor_concepto').value } : {}),
         descripcion: $id('labor_descripcion').value,
         desCorta: $id('labor_des_corta').value,
         grupo: $id('labor_grupo').value,
